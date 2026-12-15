@@ -25,7 +25,7 @@ services:
       - /usr/src/app/.next
       # Persistent data: database, scraper state
       - ./data:/data
-      # Firefox cookies, this is where it's hosted on Fedora
-      - ~/.config/mozilla/firefox:/home/node/.mozilla/firefox:ro
+      # Read-only Firefox profile for authenticated scraping
+      - ~/.mozilla/firefox:/home/node/.mozilla/firefox:ro
       # Align container timezone with host system
       - /etc/localtime:/etc/localtime:ro

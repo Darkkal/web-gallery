@@ -19,7 +19,7 @@ services:
       # Bulk storage: downloaded media, avatars (large files)
       # Set WEBGALLERY_MEDIA_DIR in .env to point to your large drive
       - ${WEBGALLERY_MEDIA_DIR:-./prod-media}:/media
-      # Firefox cookies for authenticated scraping (Fedora/Nobara path)
-      - ~/.config/mozilla/firefox:/home/node/.mozilla/firefox:ro
+      # Read-only Firefox profile for authenticated scraping
+      - ~/.mozilla/firefox:/home/node/.mozilla/firefox:ro
       # Align container timezone with host system
       - /etc/localtime:/etc/localtime:ro
