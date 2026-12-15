@@ -1,6 +1,13 @@
 # Web Gallery
 
-A self-hosted web application designed to capture your favorites from various social media and gallery sites and manage them locally
+Save photos and videos from social media and gallery sites to a self-hosted library. Search by tag, revisit the original posts, and organize favorites into playlists.
+
+[**30-second tour** (MP4, 2.3 MB)](./docs/previews/tour.mp4?raw=true) · [Screenshots](#screenshots)
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="./docs/previews/gallery.webp">
+  <img src="./docs/previews/gallery-demo.webp" alt="Searching the gallery for tag:coast, then opening a two-photo post in the lightbox to view its caption and dates.">
+</picture>
 
 Websites go down, creators are banned, users lose access to their favorite content more and more these days. **Web Gallery** aims to provide a safe haven for your media collection.
 
@@ -10,6 +17,7 @@ By leveraging powerful scraping tools like `gallery-dl` and `yt-dlp`, this appli
 
 - [Project Status](#project-status)
 - [Features](#features)
+  - [Screenshots](#screenshots)
 - [Getting Started](#getting-started)
   - [Option A: Standalone Package (Recommended)](#option-a-standalone-package-recommended)
   - [Option B: Docker Compose](#option-b-docker-compose)
@@ -40,6 +48,16 @@ By leveraging powerful scraping tools like `gallery-dl` and `yt-dlp`, this appli
 - **Playlists**: Organize media into custom playlists, customize item ordering, and view/play them seamlessly.
 - **Deep Metadata Integration**: Automatically extracts and stores rich metadata (e.g., Twitter user profiles, tweet details, timestamps) in a local SQLite database for advanced search.
 - **Privacy & Ownership**: Everything is stored locally on your machine. You own the data, the metadata, and the archive.
+
+### Screenshots
+
+The previews use generated images and fictional accounts. Select a screenshot to open it at full size.
+
+| Timeline | Playlists |
+| :---: | :---: |
+| [![Two photos from a coastal trip with the original caption, author, and post date](./docs/previews/timeline.webp)](./docs/previews/timeline.webp) | [![Manually curated playlists alongside dynamic playlists built from saved searches](./docs/previews/playlists.webp)](./docs/previews/playlists.webp) |
+| **Tag hierarchy** | **Scrape schedule** |
+| [![The coast tag expanded to show beach, lighthouse, and sailing, with post counts](./docs/previews/tags.webp)](./docs/previews/tags.webp) | [![A scrape task set for Monday, Wednesday, and Friday at 7:30 AM with limits on downloads and skips](./docs/previews/schedule.webp)](./docs/previews/schedule.webp) |
 
 ## Getting Started
 
