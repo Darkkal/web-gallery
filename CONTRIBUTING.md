@@ -287,23 +287,41 @@ Not all inline `style={{}}` usage is equally bad. The migration priority is:
 2. **Static layout styles** (`style={{ display: 'flex', gap: '4px' }}`) → medium priority, migrate to CSS classes
 3. **Dynamic runtime values** (`style={{ backgroundImage: url }}`) → keep as inline, they depend on data
 
-### 3.5 Sequential E2E Playwright Runs for Shared State
+### 3.5 Shared state in Playwright tests
 
-Playwright E2E tests for settings, scrapers, and purging interact with a single instance of the database and shared file config (`settings.json`). Running these tests in parallel leads to file lock and database write race conditions.
+Read-only tests run in parallel. Add specs that write to the database or configuration files to `SERIAL_TESTS` in [playwright.config.ts](./playwright.config.ts). The serial projects run one browser at a time after the parallel projects finish. Clean up changes even when assertions fail. Use [`settingsTest`](./tests/e2e/settings.ts) for tests that save settings.
 
-- **Rule**: E2E tests modifying system state must run sequentially. This is handled by the custom project structure in [playwright.config.ts](./playwright.config.ts), which partitions tests based on the developer-defined `SERIAL_TESTS` glob array. If you add a new state-modifying test (e.g. settings, scrapers, purging records), you MUST append its path pattern to `SERIAL_TESTS` in [playwright.config.ts](./playwright.config.ts) to ensure it is executed in the sequential serial projects using a single worker, rather than having to manually force `--workers=1` on the command line.
+Use the [sample library](./tests/e2e/global-setup.ts) for predictable posts, images and search results. Cover empty states in [empty-library.spec.ts](./tests/empty-library.spec.ts). CI rejects skipped tests.
 
-### 3.6 Docker Compose for Playwright E2E Tests
+### 3.6 Running Playwright
 
-When running E2E tests locally, Playwright targets the server hosted by the Docker test compose stack on port 3001 (configured in `compose.test.yaml`). Because Playwright connects to this pre-built production container, any changes made to the source code will not be reflected in E2E tests until the test container is rebuilt and restarted.
+Install dependencies and browsers, then run the same command as CI.
 
-- **Rule**: Before executing E2E tests to verify new or modified code, you MUST recompose the test stack:
-  ```bash
-  docker compose -f compose.test.yaml up --build -d
-  ```
-  Wait for the build to complete and the container to be healthy before running the E2E tests.
+```bash
+npm ci
+npx playwright install --with-deps chromium firefox
+npm run test:e2e
+```
 
-For `tags-manage.serial.spec.ts`, set `PLAYWRIGHT_TAGS_FIXTURE_DB` to the host path of the running test container's SQLite file (by default `test-data/sqlite.db`). The spec creates and removes its own fixture tags. CI configures this path for the server it starts. The read-only `tags-manage.spec.ts` runs in the parallel projects.
+Each run builds the current source once and starts two local servers with temporary SQLite databases and media directories. The launcher overrides inherited `DATA_DIR` and `MEDIA_DIR` values. Unset `PLAYWRIGHT_BASE_URL` and `PLAYWRIGHT_TAGS_FIXTURE_DB` before running it. The servers stop and the temporary libraries are removed when the run ends.
+
+```bash
+# List tests without building or starting servers
+npm run test:e2e -- --list
+# Run one parallel spec
+npm run test:e2e -- tests/gallery.spec.ts --project=chromium-parallel
+# Run one serial project in isolation, omitting its dependencies
+npm run test:e2e -- tests/timeline.spec.ts --project=chromium-serial --no-deps
+```
+
+For a local HTML report, add `--reporter=html` to the Playwright arguments. In Forgejo, download and extract the `playwright-report` artifact. Open a saved report with `npx playwright show-report <report-directory>`.
+
+For manual debugging, you can start [the optional Compose server](./compose.test.yaml) and target it directly outside CI. This mode excludes serial and empty-library specs and leaves the server's data in place. Choose tests that work with the existing library.
+
+```bash
+docker compose -f compose.test.yaml up --build -d
+PLAYWRIGHT_BASE_URL=http://localhost:3001 npx playwright test tests/navigation.spec.ts --project=chromium-parallel
+```
 
 ---
 

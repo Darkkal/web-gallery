@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createClient } from "@libsql/client";
 import { expect, test } from "@playwright/test";
@@ -9,13 +10,10 @@ for (const view of ["card", "table"] as const) {
     baseURL,
     page,
   }, testInfo) => {
-    const dbPath: string | undefined = testInfo.config.metadata.tagsFixtureDb;
-    test.skip(
-      !dbPath,
-      "Set PLAYWRIGHT_TAGS_FIXTURE_DB to the disposable server database",
-    );
-    if (!dbPath || !baseURL)
+    const dataDir = testInfo.config.metadata.dataDir;
+    if (!dataDir || !baseURL)
       throw new Error("Missing test database or server URL");
+    const dbPath = path.join(dataDir, "sqlite.db");
     if (
       !["localhost", "127.0.0.1", "[::1]"].includes(new URL(baseURL).hostname)
     ) {

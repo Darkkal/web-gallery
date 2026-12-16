@@ -63,7 +63,7 @@ export default function RankingSection({
   const hasMore = data.length > 5;
 
   return (
-    <div className={styles.rankingSection}>
+    <section className={styles.rankingSection} aria-label={title}>
       <div className={styles.sectionHeader}>
         <h2 className={styles.sectionTitle}>{title}</h2>
 
@@ -162,6 +162,6 @@ export default function RankingSection({
           )}
         </>
       )}
-    </div>
+    </section>
   );
 }

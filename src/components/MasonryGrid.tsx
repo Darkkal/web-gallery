@@ -63,7 +63,11 @@ export default function MasonryGrid<T>({
   }, [items, currentColumnCount]);
 
   return (
-    <div className={styles.container} data-testid="masonry-grid">
+    <div
+      className={styles.container}
+      data-testid="masonry-grid"
+      data-hydrated={windowWidth !== null}
+    >
       {columns.map((col, colIndex) => (
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: Stable columns

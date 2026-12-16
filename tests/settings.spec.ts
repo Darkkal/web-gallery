@@ -1,31 +1,20 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { settingsTest as test } from "./e2e/settings";
+
+async function toggleSetting(page: Page, id: string, checked: boolean) {
+  // The input has zero size. Click the visible switch on the hydrated form
+  // and wait for the controlled input to reflect the change.
+  const label = page.locator(`[data-hydrated="true"] label[for="${id}"]`);
+  const input = label.locator('input[type="checkbox"]');
+  await expect(input).toBeChecked({ checked: !checked });
+  await label.scrollIntoViewIfNeeded();
+  await expect(label).toBeInViewport();
+  await label.click();
+  await expect(input).toBeChecked({ checked });
+}
 
 test.describe
   .serial("Settings Page", () => {
-    test.beforeAll(async ({ browser }) => {
-      const page = await browser.newPage();
-      await page.goto("/settings");
-      await expect(page.getByTestId("loading-skeleton")).toBeHidden();
-      await expect(
-        page.locator("[data-hydrated='true']").first(),
-      ).toBeVisible();
-      page.once("dialog", async (dialog) => {
-        await dialog.accept();
-      });
-      await page
-        .getByRole("button", { name: "Reset Defaults" })
-        .first()
-        .click();
-      await page.getByRole("button", { name: "Save Changes" }).first().click();
-      // Wait for success banner to ensure settings are saved to disk
-      const alert = page.locator("[class*='notification']").first();
-      await expect(alert).toBeVisible({ timeout: 15000 });
-      await expect(alert).toContainText(
-        "Settings saved and updated successfully!",
-      );
-      await page.close();
-    });
-
     test.beforeEach(async ({ page }) => {
       // Navigate to settings page before each test
       await page.goto("/settings");
@@ -87,29 +76,8 @@ test.describe
       await expect(scrollModeSelect).toBeAttached();
       await scrollModeSelect.selectOption("button");
 
-      // Verify and toggle "Loop Videos by Default" (should be true initially)
-      const loopVideosToggle = page.locator("#loopVideos").first();
-      await expect(loopVideosToggle).toBeAttached();
-      const initialLoopChecked = await loopVideosToggle.isChecked();
-      expect(initialLoopChecked).toBe(true);
-
-      const loopToggleLabel = page.locator("label[for='loopVideos']").first();
-      await loopToggleLabel.click();
-      expect(await loopVideosToggle.isChecked()).toBe(false);
-
-      // Toggle Destructive Ops in Production by clicking its visible switch label wrapper
-      const destructiveOpsToggle = page
-        .locator("#enableProductionDestructiveOps")
-        .first();
-      await expect(destructiveOpsToggle).toBeAttached();
-      const initialChecked = await destructiveOpsToggle.isChecked();
-
-      const toggleLabel = page
-        .locator("label[for='enableProductionDestructiveOps']")
-        .first();
-      await toggleLabel.click();
-
-      expect(await destructiveOpsToggle.isChecked()).toBe(!initialChecked);
+      await toggleSetting(page, "loopVideos", false);
+      await toggleSetting(page, "enableProductionDestructiveOps", true);
 
       // Modify Infinite Scroll Buffer
       const infiniteScrollBufferInput = page
@@ -141,13 +109,11 @@ test.describe
       // Verify values are preserved
       await expect(page.locator("#galleryPageSize").first()).toHaveValue("125");
       await expect(page.locator("#scrollMode").first()).toHaveValue("button");
-      expect(await page.locator("#loopVideos").first().isChecked()).toBe(false);
-      expect(
-        await page
-          .locator("#enableProductionDestructiveOps")
-          .first()
-          .isChecked(),
-      ).toBe(!initialChecked);
+      const settings = page.locator("[data-hydrated='true']");
+      await expect(settings.locator("#loopVideos")).not.toBeChecked();
+      await expect(
+        settings.locator("#enableProductionDestructiveOps"),
+      ).toBeChecked();
       await expect(page.locator("#infiniteScrollBuffer").first()).toHaveValue(
         "450",
       );
@@ -195,11 +161,12 @@ test.describe
         page.locator("[data-hydrated='true']").first(),
       ).toBeVisible();
 
-      // The reload defaults to "app" tab. Switch to "scraper" tab to check
+      // Firefox can still be restoring the scroll position after reload.
+      // Activate the hydrated tab with the keyboard while the page settles.
       await page
+        .locator("[data-hydrated='true']")
         .getByRole("button", { name: "Scraper Settings" })
-        .first()
-        .click();
+        .press("Enter");
 
       await expect(page.locator("#retries").first()).toHaveValue("7");
       await expect(page.locator("#proxy").first()).toHaveValue(
@@ -214,7 +181,7 @@ test.describe
       const galleryPageSizeInput = page.locator("#galleryPageSize").first();
       await galleryPageSizeInput.fill("-1");
 
-      await page.getByRole("button", { name: "Save Changes" }).first().click();
+      await galleryPageSizeInput.press("Enter");
       const alert = page.locator("[class*='notification']").first();
       await expect(alert).toBeVisible({ timeout: 15000 });
       await expect(alert).toContainText(
@@ -224,7 +191,7 @@ test.describe
       // Set invalid gallery page size too large (above 500)
       await galleryPageSizeInput.fill("501");
 
-      await page.getByRole("button", { name: "Save Changes" }).first().click();
+      await galleryPageSizeInput.press("Enter");
       await expect(alert).toBeVisible({ timeout: 15000 });
       await expect(alert).toContainText(
         "Gallery page size must be between 1 and 500.",
@@ -239,7 +206,7 @@ test.describe
 
       // Set invalid scroll buffer (below 0)
       await infiniteScrollBufferInput.fill("-50");
-      await page.getByRole("button", { name: "Save Changes" }).first().click();
+      await infiniteScrollBufferInput.press("Enter");
       const alert = page.locator("[class*='notification']").first();
       await expect(alert).toBeVisible({ timeout: 15000 });
       await expect(alert).toContainText(
@@ -248,7 +215,7 @@ test.describe
 
       // Set invalid scroll buffer too large (above 2000)
       await infiniteScrollBufferInput.fill("2050");
-      await page.getByRole("button", { name: "Save Changes" }).first().click();
+      await infiniteScrollBufferInput.press("Enter");
       await expect(alert).toBeVisible({ timeout: 15000 });
       await expect(alert).toContainText(
         "Infinite scroll buffer must be between 0 and 2000 pixels.",
@@ -268,7 +235,7 @@ test.describe
       await sleepMin.fill("12");
       await sleepMax.fill("6");
 
-      await page.getByRole("button", { name: "Save Changes" }).first().click();
+      await sleepMax.press("Enter");
       const alert = page.locator("[class*='notification']").first();
       await expect(alert).toBeVisible({ timeout: 15000 });
       await expect(alert).toContainText(
@@ -281,19 +248,17 @@ test.describe
       const galleryPageSizeInput = page.locator("#galleryPageSize").first();
       await galleryPageSizeInput.fill("188");
 
-      // Setup listener to accept the confirmation dialog
-      page.once("dialog", async (dialog) => {
-        expect(dialog.message()).toContain(
-          "Are you sure you want to reset all settings to defaults?",
-        );
-        await dialog.accept();
-      });
-
-      // Click Reset Defaults button
-      await page
-        .getByRole("button", { name: "Reset Defaults" })
-        .first()
-        .click();
+      const reset = page.getByRole("button", { name: "Reset Defaults" });
+      const [message] = await Promise.all([
+        page.waitForEvent("dialog").then(async (dialog) => {
+          await dialog.accept();
+          return dialog.message();
+        }),
+        reset.press("Enter"),
+      ]);
+      expect(message).toContain(
+        "Are you sure you want to reset all settings to defaults?",
+      );
 
       // Verify it resets in form but not saved yet (shows notification warning banner)
       const alert = page.locator("[class*='notification']").first();
@@ -333,8 +298,9 @@ test.describe
       const zoomMinInput = page.locator("#lightboxZoomMin").first();
       const zoomMaxInput = page.locator("#lightboxZoomMax").first();
       const zoomStepInput = page.locator("#lightboxZoomStep").first();
-      const autoHideToggle = page.locator("#lightboxAutoHideControls").first();
-      const autoHideDelayInput = page.locator("#lightboxAutoHideDelay").first();
+      const autoHideDelayInput = page.locator(
+        "[data-hydrated='true'] #lightboxAutoHideDelay",
+      );
 
       await expect(fitModeSelect).toBeVisible();
       await expect(fitModeSelect).toHaveValue("fitBoth");
@@ -348,32 +314,17 @@ test.describe
       await expect(zoomStepInput).toBeVisible();
       await expect(zoomStepInput).toHaveValue("25");
 
-      await expect(autoHideToggle).toBeAttached();
-      expect(await autoHideToggle.isChecked()).toBe(false);
-
-      // Auto-hide delay input should be disabled when auto-hide is off
       await expect(autoHideDelayInput).toBeDisabled();
-
-      // Toggle auto-hide on via switch label
-      const toggleLabel = page
-        .locator("label[for='lightboxAutoHideControls']")
-        .first();
-      await toggleLabel.click();
-
-      expect(await autoHideToggle.isChecked()).toBe(true);
+      await toggleSetting(page, "lightboxAutoHideControls", true);
       await expect(autoHideDelayInput).toBeEnabled();
     });
 
     test("validates Lightbox zoom bounds and range rules", async ({ page }) => {
       const zoomMinInput = page.locator("#lightboxZoomMin").first();
-      const zoomMaxInput = page.locator("#lightboxZoomMax").first();
-      const saveButton = page
-        .getByRole("button", { name: "Save Changes" })
-        .first();
 
       // Min zoom out of range (< 10)
       await zoomMinInput.fill("5");
-      await saveButton.click();
+      await zoomMinInput.press("Enter");
       const alert = page.locator("[class*='notification']").first();
       await expect(alert).toBeVisible({ timeout: 15000 });
       await expect(alert).toContainText(
@@ -382,7 +333,7 @@ test.describe
 
       // Reset min zoom, test min > max validation
       await zoomMinInput.fill("800");
-      await saveButton.click();
+      await zoomMinInput.press("Enter");
       await expect(alert).toBeVisible({ timeout: 15000 });
       await expect(alert).toContainText(
         "Lightbox minimum zoom cannot be greater than maximum zoom.",
@@ -396,10 +347,8 @@ test.describe
       const zoomMinInput = page.locator("#lightboxZoomMin").first();
       const zoomMaxInput = page.locator("#lightboxZoomMax").first();
       const zoomStepInput = page.locator("#lightboxZoomStep").first();
-      const autoHideToggleLabel = page
-        .locator("label[for='lightboxAutoHideControls']")
-        .first();
-      const autoHideDelayInput = page.locator("#lightboxAutoHideDelay").first();
+      const settings = page.locator("[data-hydrated='true']");
+      const autoHideDelayInput = settings.locator("#lightboxAutoHideDelay");
       const saveButton = page
         .getByRole("button", { name: "Save Changes" })
         .first();
@@ -408,7 +357,7 @@ test.describe
       await zoomMinInput.fill("30");
       await zoomMaxInput.fill("600");
       await zoomStepInput.fill("50");
-      await autoHideToggleLabel.click();
+      await toggleSetting(page, "lightboxAutoHideControls", true);
       await autoHideDelayInput.fill("5");
 
       await saveButton.click();
@@ -432,11 +381,7 @@ test.describe
       await expect(page.locator("#lightboxZoomMin").first()).toHaveValue("30");
       await expect(page.locator("#lightboxZoomMax").first()).toHaveValue("600");
       await expect(page.locator("#lightboxZoomStep").first()).toHaveValue("50");
-      expect(
-        await page.locator("#lightboxAutoHideControls").first().isChecked(),
-      ).toBe(true);
-      await expect(page.locator("#lightboxAutoHideDelay").first()).toHaveValue(
-        "5",
-      );
+      await expect(settings.locator("#lightboxAutoHideControls")).toBeChecked();
+      await expect(autoHideDelayInput).toHaveValue("5");
     });
   });

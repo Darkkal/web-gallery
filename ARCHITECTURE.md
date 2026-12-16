@@ -180,7 +180,7 @@ web-gallery/
 ├── Dockerfile                      # Multi-stage production image
 ├── compose.yaml                    # Docker Compose (production)
 ├── compose.debug.yaml              # Docker Compose (debug/dev)
-├── compose.test.yaml               # Docker Compose (E2E test runner)
+├── compose.test.yaml               # Optional server for manual testing
 ├── gallery-dl-default.conf         # Default gallery-dl configuration template
 ├── docker-entrypoint.sh            # Entrypoint: creates symlinks DATA_DIR↔public/
 ├── drizzle.config.ts               # Drizzle Kit configuration
@@ -547,7 +547,7 @@ This ensures that Next.js successfully serves static files even when bulk media 
 npm run dev          # Next.js dev server (localhost:3000)
 npm run db:generate  # Generate SQL migrations from schema changes
 npm run db:migrate   # Apply pending migrations
-npm run test:e2e     # Run Playwright E2E tests
+npm run test:e2e     # Build once and test two isolated libraries
 ```
 
 ### Docker (Production)
@@ -557,7 +557,7 @@ The `Dockerfile` uses a multi-stage build with `output: "standalone"` to produce
 ```bash
 docker compose up          # Production stack
 docker compose -f compose.debug.yaml up  # With bind-mounted source
-docker compose -f compose.test.yaml up   # E2E test runner
+docker compose -f compose.test.yaml up   # Manual testing on port 3001
 ```
 
 The development and production image stages install the gallery-dl version pinned by `GALLERY_DL_VERSION` in `Dockerfile` (currently `1.32.19`). Changing that pin invalidates the dependency install layer. Published image updates carry scraper fixes to container deployments; updating gallery-dl on the host does not update the container.
@@ -620,13 +620,17 @@ Per-platform fields (`twitter`, `pixiv`, `gelbooru`, `user`, `pixivUser`) are co
 
 ## 9. Testing Architecture
 
-Testing in Web Gallery is split into two primary layers: **E2E Tests** (via Playwright) and **Unit/Integration Tests** (via Vitest). 
+Web Gallery uses Playwright for browser tests and Vitest for unit and integration tests.
 
 ### 9.1 Playwright E2E Tests
-- **Scope**: Validates complete user-facing browser flows (e.g. settings updates, gallery interaction, media deletion, scraper scheduling) on a running production Next.js build.
-- **Isolation**: Runs against a pre-built Docker container defined in `compose.test.yaml`, pointing to a dedicated test SQLite file and downloads folder.
-- **Concurrency**: State-modifying tests (scrapers, settings) are run sequentially (via Playwright serial projects configured in `playwright.config.ts`) to avoid SQLite file lock contentions.
-- **Tag management**: The parallel spec serves controlled list responses for layout and interaction checks. The serial spec inserts its own tags into the disposable database and verifies edits through the UI and in SQLite.
+
+[`scripts/run-e2e.mjs`](./scripts/run-e2e.mjs) builds Next.js once. Playwright starts two production servers on separate loopback ports. The build and each server have their own temporary data and media paths. The launcher removes the run directory after Playwright stops the servers.
+
+The app runs its normal migrations. Once both servers respond, [global setup](./tests/e2e/global-setup.ts) checks the populated target is fresh and seeds 60 posts with local PNGs, two authors and overlapping tags. This gives the gallery and timeline distinct second pages. Setup checks the counts through both servers and fetches the newest image. Only [the empty library spec](./tests/empty-library.spec.ts) uses the second server.
+
+Chromium, Firefox and emulated Mobile Chrome run read-only tests in parallel. Settings, timeline, playlists and tag edits share the populated library and run sequentially across browsers. Settings tests restore both configuration files after each test. The serial tag tests create their own tags and verify edits in the UI and SQLite.
+
+Forgejo runs the [same command as contributors](./CONTRIBUTING.md#36-running-playwright). CI fails on unexpected skips and preserves the HTML report outside the temporary libraries.
 
 ### 9.2 Vitest Unit/Integration Tests
 - **Scope**: Directly tests database repositories (`src/lib/db/repositories/`) and Server Actions (`src/app/actions/`) in isolation.

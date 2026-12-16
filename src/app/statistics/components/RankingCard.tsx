@@ -201,7 +201,7 @@ export default function RankingCard({
   };
 
   return (
-    <div className={styles.rankingCard}>
+    <article className={styles.rankingCard} aria-label={name}>
       {/* Background Media */}
       {backgroundImage ? (
         isVideo(backgroundImage) ? (
@@ -267,6 +267,6 @@ export default function RankingCard({
 
         <div className={styles.rankingCardFooter}>{renderAssociations()}</div>
       </div>
-    </div>
+    </article>
   );
 }

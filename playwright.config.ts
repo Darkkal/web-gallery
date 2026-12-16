@@ -1,135 +1,87 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import {
+  baseURL,
+  emptyBaseURL,
+  externalURL,
+  runDir,
+} from "./tests/e2e/library";
 
-// List of tests that modify global settings or system state and must run sequentially
 const SERIAL_TESTS = [
+  "**/playlists.spec.ts",
   "**/settings.spec.ts",
   "**/timeline.spec.ts",
   "**/tags-manage.serial.spec.ts",
 ];
 
-const ciDataDir = process.env.CI ? path.resolve("test-data") : undefined;
+const browsers = [
+  { name: "chromium", use: devices["Desktop Chrome"] },
+  { name: "firefox", use: devices["Desktop Firefox"] },
+  { name: "Mobile Chrome", use: devices["Pixel 5"] },
+];
 
-/**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
- */
-// require('dotenv').config();
+const parallel = browsers.map(({ name, use }) => ({
+  name: `${name}-parallel`,
+  use,
+  testIgnore: externalURL
+    ? [...SERIAL_TESTS, "**/empty-library.spec.ts"]
+    : SERIAL_TESTS,
+}));
 
-/**
- * See https://playwright.dev/docs/test-configuration.
- */
+// Keep mutations on the same library sequential across browser projects.
+const serial = browsers.map(({ name, use }, i) => ({
+  name: `${name}-serial`,
+  use,
+  testMatch: SERIAL_TESTS,
+  dependencies:
+    i === 0
+      ? parallel.map((project) => project.name)
+      : [`${browsers[i - 1].name}-serial`],
+  fullyParallel: false,
+  workers: 1,
+}));
+
+function server(root: string, name: string, url: string) {
+  return {
+    name,
+    command: "npm start -- --hostname 127.0.0.1",
+    env: {
+      PORT: new URL(url).port,
+      DATA_DIR: path.join(root, name, "data"),
+      MEDIA_DIR: path.join(root, name, "media"),
+    },
+    url: `${url}/api/gallery`,
+    reuseExistingServer: false,
+    timeout: 120_000,
+  };
+}
+
 export default defineConfig({
   testDir: "./tests",
-  metadata: {
-    tagsFixtureDb:
-      process.env.PLAYWRIGHT_TAGS_FIXTURE_DB ??
-      (ciDataDir && path.join(ciDataDir, "sqlite.db")),
-  },
-  /* Only run E2E spec files, ignoring unit tests ending in .test.ts */
   testMatch: "**/*.spec.ts",
-  /* Run tests in files in parallel */
+  globalSetup: "./tests/e2e/global-setup.ts",
+  metadata: {
+    dataDir: runDir && path.join(runDir, "populated", "data"),
+  },
   fullyParallel: true,
-  /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
-  // ^ Why? Let's try it for now while the tests are simple and isloated - Darkkal
   workers: 5,
-  /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: process.env.CI ? "github" : "list",
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-test-options. */
-  use: {
-    /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3001",
-
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: "on-first-retry",
-  },
-
-  /* Configure projects for major browsers */
-  projects: [
-    /* Parallel-safe Projects (run first concurrently using multiple workers) */
-    {
-      name: "chromium-parallel",
-      use: { ...devices["Desktop Chrome"] },
-      testIgnore: SERIAL_TESTS,
-    },
-
-    {
-      name: "firefox-parallel",
-      use: { ...devices["Desktop Firefox"] },
-      testIgnore: SERIAL_TESTS,
-    },
-
-    /* Disable webkit test locally since it doesnt work with fedora out of the box
-        {
-            name: 'webkit',
-            use: { ...devices['Desktop Safari'] },
-        },
-        */
-
-    /* Test against mobile viewports. */
-    {
-      name: "Mobile Chrome-parallel",
-      use: { ...devices["Pixel 5"] },
-      testIgnore: SERIAL_TESTS,
-    },
-
-    /* State-modifying Serial Projects (run sequentially using exactly 1 worker) */
-    {
-      name: "chromium-serial",
-      use: { ...devices["Desktop Chrome"] },
-      testMatch: SERIAL_TESTS,
-      dependencies: [
-        "chromium-parallel",
-        "firefox-parallel",
-        "Mobile Chrome-parallel",
-      ],
-      fullyParallel: false,
-      workers: 1,
-    },
-
-    {
-      name: "firefox-serial",
-      use: { ...devices["Desktop Firefox"] },
-      testMatch: SERIAL_TESTS,
-      dependencies: ["chromium-serial"],
-      fullyParallel: false,
-      workers: 1,
-    },
-
-    {
-      name: "Mobile Chrome-serial",
-      use: { ...devices["Pixel 5"] },
-      testMatch: SERIAL_TESTS,
-      dependencies: ["firefox-serial"],
-      fullyParallel: false,
-      workers: 1,
-    },
-
-    /* Test against branded browsers. */
-    // {
-    //   name: 'Microsoft Edge',
-    //   use: { ...devices['Desktop Edge'], channel: 'msedge' },
-    // },
-    // {
-    //   name: 'Google Chrome',
-    //   use: { ...devices['Desktop Chrome'], channel: 'chrome' },
-    // },
-  ],
-
-  /* Connect to an existing server or start a production server.
-     Local default: test container (3001) with production build.
-     CI: production build (3000) built in a prior workflow step.
-     Debug container (3002): set PLAYWRIGHT_BASE_URL=http://localhost:3002
-     when using the hot-reloaded debug container. */
-  webServer: {
-    command: "npm start",
-    url: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3001",
-    env: ciDataDir ? { DATA_DIR: ciDataDir } : undefined,
-    reuseExistingServer: !ciDataDir,
-    timeout: 120 * 1000,
-  },
+  reporter:
+    process.env.CI && !process.argv.includes("--list")
+      ? [
+          ["./tests/e2e/require-tests.ts"],
+          ["github"],
+          ["html", { open: "never" }],
+        ]
+      : "list",
+  use: { baseURL, trace: "on-first-retry" },
+  projects: externalURL ? parallel : [...parallel, ...serial],
+  webServer:
+    runDir && baseURL && emptyBaseURL
+      ? [
+          server(runDir, "populated", baseURL),
+          server(runDir, "empty", emptyBaseURL),
+        ]
+      : [],
 });
