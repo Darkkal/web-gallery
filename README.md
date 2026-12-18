@@ -15,7 +15,6 @@ By leveraging powerful scraping tools like `gallery-dl` and `yt-dlp`, this appli
 
 ## Table of Contents
 
-- [Project Status](#project-status)
 - [Features](#features)
   - [Screenshots](#screenshots)
 - [Getting Started](#getting-started)
@@ -28,15 +27,6 @@ By leveraging powerful scraping tools like `gallery-dl` and `yt-dlp`, this appli
 - [Documentation](#documentation)
 - [Disclaimer](#disclaimer)
 - [License](#license)
-
-## Project Status
-
-> [!IMPORTANT]
-> This project is currently in an **Early Alpha** stage.
->
-> - Most implemented features provide only basic functionality.
-> - Many features listed in the roadmap have not yet been started.
-> - Expect bugs, breaking changes, and incomplete UI.
 
 ## Features
 
